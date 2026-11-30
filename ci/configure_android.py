@@ -152,7 +152,19 @@ def configure_android_subprojects(path: Path, *, kotlin_dsl: bool) -> None:
             "}",
         ]
 
-    text += NL + NL + NL.join(block) + NL
+    configured_block = NL.join(block)
+    existing_subprojects = text.find("subprojects {")
+    if existing_subprojects >= 0:
+        insertion_point = text.rfind(NL, 0, existing_subprojects) + 1
+        text = (
+            text[:insertion_point]
+            + configured_block
+            + NL
+            + NL
+            + text[insertion_point:]
+        )
+    else:
+        text += NL + NL + configured_block + NL
     path.write_text(text, encoding="utf-8")
     print(f"Aligned Android plugin compile SDK in {path}")
 
