@@ -34,29 +34,57 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: ساخت نسخه انتشار اندروید
         working-directory: ${{ env.APP_DIR }}
+        shell: bash
         run: |
+          set -euo pipefail
+
+          # پروژه، اسکلت اندروید را در مخزن نگه نمی‌دارد؛ آن را هنگام ساخت تولید کن.
           if [ ! -d android ]; then
             flutter create --platforms=android --org ir.bakhtiari --project-name gereh_gosha .
           fi
 
           M=android/app/src/main/AndroidManifest.xml
-          if [ -f "$M" ]; then
-            sed -i 's/android:label="gereh_gosha"/android:label="گره‌گشا"/' "$M"
-            grep -q RECORD_AUDIO "$M" || sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application|' "$M"
+          if [ ! -f "$M" ]; then
+            echo "❌ مانیفست اندروید ساخته نشد: $M"
+            exit 1
+          fi
+          sed -i 's/android:label="gereh_gosha"/android:label="گره‌گشا"/' "$M"
+          if ! grep -q 'android.permission.RECORD_AUDIO' "$M"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application|' "$M"
           fi
 
           flutter pub get
+          flutter test --reporter expanded
           dart run flutter_launcher_icons
-          flutter build apk --release
+
+          # خروجی شکست build را به‌صورت annotation هم ثبت کن تا علت در رابط GitHub قابل دیدن باشد.
+          set +e
+          flutter build apk --release --verbose > /tmp/gerehgosha-android-build.log 2>&1
+          build_status=$?
+          set -e
+          if [ "$build_status" -ne 0 ]; then
+            tail -n 80 /tmp/gerehgosha-android-build.log | tee -a "$GITHUB_STEP_SUMMARY"
+            error_message=$(tail -n 25 /tmp/gerehgosha-android-build.log | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g')
+            echo "::error title=APK build failed::$error_message"
+            exit "$build_status"
+          fi
+
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/GerehGosha-1.0.0.apk
+          sha256sum dist/GerehGosha-1.0.0.apk | tee dist/SHA256SUMS.txt
 
       - name: آپلود فایل نصبی اندروید
         uses: actions/upload-artifact@v5
         with:
           name: GerehGosha-1.0.0-Android
-          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            ${{ env.APP_DIR }}/dist/GerehGosha-1.0.0.apk
+            ${{ env.APP_DIR }}/dist/SHA256SUMS.txt
+          if-no-files-found: error
           retention-days: 60
 
   windows:
@@ -82,6 +110,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: ساخت نسخه انتشار ویندوز
         working-directory: ${{ env.APP_DIR }}
@@ -95,11 +124,12 @@ jobs:
           (dart run flutter_launcher_icons) || true
           flutter build windows --release
           mkdir -p dist
-          powershell -NoProfile -Command "Compress-Archive -Path 'build\windows\x64\runner\Release\*' -DestinationPath 'dist\GerehGosha-1.0.0-Windows.zip' -Force"
+          powershell -NoProfile -Command "Compress-Archive -Path 'build\\windows\\x64\\runner\\Release\\*' -DestinationPath 'dist\\GerehGosha-1.0.0-Windows.zip' -Force"
 
       - name: آپلود نسخه ویندوز
         uses: actions/upload-artifact@v5
         with:
           name: GerehGosha-1.0.0-Windows
           path: ${{ env.APP_DIR }}/dist/GerehGosha-1.0.0-Windows.zip
+          if-no-files-found: error
           retention-days: 60
