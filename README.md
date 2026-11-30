@@ -19,7 +19,7 @@
 ## 🛠 پیش‌نیازها
 
 - فلوتر استیبل 3.35 یا بالاتر (برای کامپایل اندروید با SDK 36)
-- جاوا ۱۷ و Android SDK؛ پیش از اولین ساخت، `flutter doctor --android-licenses` را اجرا کنید
+- جاوا ۲۱ و Android SDK؛ پیش از اولین ساخت، `flutter doctor --android-licenses` را اجرا کنید
 - پایتون ۳ برای اسکریپت پیکربندی خودکار اندروید
 - برای خروجی ویندوز: ابزارهای بصری (طبق [مستندات رسمی فلوتر](https://docs.flutter.dev/platform-integration/windows))
 

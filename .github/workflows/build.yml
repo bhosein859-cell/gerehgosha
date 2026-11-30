@@ -24,11 +24,11 @@ jobs:
           echo "APP_DIR=$DIR" >> "$GITHUB_ENV"
           echo "✔ پوشه کد پیدا شد: $DIR"
 
-      - name: نصب جاوا ۱۷
+      - name: نصب جاوا ۲۱
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: نصب فلاتر
         uses: subosito/flutter-action@v2

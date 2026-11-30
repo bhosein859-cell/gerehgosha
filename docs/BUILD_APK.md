@@ -3,7 +3,7 @@
 ## پیش‌نیازها
 
 - Flutter stable نسخهٔ 3.35 یا بالاتر
-- Java/JDK 17 و Android SDK (API 36)
+- Java/JDK 21 و Android SDK (API 36)
 - Python 3 برای پیکربندی خودکار مجوزها و Gradle
 - پذیرش مجوزهای اندروید با `flutter doctor --android-licenses`
 
