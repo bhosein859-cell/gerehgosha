@@ -105,6 +105,58 @@ def configure_gradle(path: Path, *, kotlin_dsl: bool) -> None:
     print(f"Enabled core library desugaring in {path}")
 
 
+def configure_android_subprojects(path: Path, *, kotlin_dsl: bool) -> None:
+    if not path.is_file():
+        return
+
+    text = path.read_text(encoding="utf-8")
+    marker = "// GerehGosha: align Android plugin compile SDK"
+    if marker in text:
+        return
+
+    if kotlin_dsl:
+        block = [
+            marker,
+            "subprojects {",
+            "    afterEvaluate {",
+            '        val androidExtension = project.extensions.findByName("android")',
+            "        if (androidExtension != null) {",
+            "            val sdkMethod = androidExtension.javaClass.methods.firstOrNull {",
+            '                it.name == "setCompileSdk" && it.parameterCount == 1 && it.parameterTypes[0].name == "int"',
+            "            } ?: androidExtension.javaClass.methods.firstOrNull {",
+            '                it.name == "compileSdkVersion" && it.parameterCount == 1 && it.parameterTypes[0].name == "int"',
+            "            }",
+            "            if (sdkMethod == null) {",
+            '                throw GradleException("Unable to set compileSdk 36 for ${project.name}")',
+            "            }",
+            "            sdkMethod.invoke(androidExtension, 36)",
+            "        }",
+            "    }",
+            "}",
+        ]
+    else:
+        block = [
+            marker,
+            "subprojects {",
+            "    afterEvaluate { subproject ->",
+            "        def androidExtension = subproject.extensions.findByName('android')",
+            "        if (androidExtension != null) {",
+            "            def sdkMethod = androidExtension.metaClass.getMetaMethod('compileSdkVersion', Integer.TYPE)",
+            "            if (sdkMethod != null) {",
+            "                sdkMethod.invoke(androidExtension, 36)",
+            "            } else {",
+            "                androidExtension.compileSdk = 36",
+            "            }",
+            "        }",
+            "    }",
+            "}",
+        ]
+
+    text += NL + NL + NL.join(block) + NL
+    path.write_text(text, encoding="utf-8")
+    print(f"Aligned Android plugin compile SDK in {path}")
+
+
 def main() -> None:
     add_manifest_settings()
 
@@ -116,6 +168,16 @@ def main() -> None:
         configure_gradle(groovy_gradle, kotlin_dsl=False)
     else:
         sys.exit(f"Android app Gradle file not found under {APP_DIR}")
+
+    android_dir = APP_DIR.parent
+    kotlin_root_gradle = android_dir / "build.gradle.kts"
+    groovy_root_gradle = android_dir / "build.gradle"
+    if kotlin_root_gradle.is_file():
+        configure_android_subprojects(kotlin_root_gradle, kotlin_dsl=True)
+    elif groovy_root_gradle.is_file():
+        configure_android_subprojects(groovy_root_gradle, kotlin_dsl=False)
+    else:
+        sys.exit(f"Android root Gradle file not found under {android_dir}")
 
 
 if __name__ == "__main__":
