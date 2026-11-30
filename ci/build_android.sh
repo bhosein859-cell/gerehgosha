@@ -39,6 +39,9 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   if [ "$BUILD_STATUS" -ne 0 ]; then
     DIAGNOSTICS="$(grep -A 24 -B 2 -F 'An issue was found when checking AAR metadata' "$BUILD_LOG" | head -n 35 || true)"
     if [ -z "$DIAGNOSTICS" ]; then
+      DIAGNOSTICS="$(grep -A 20 -B 2 -F 'What went wrong:' "$BUILD_LOG" | head -n 30 || true)"
+    fi
+    if [ -z "$DIAGNOSTICS" ]; then
       DIAGNOSTICS="$(grep -E 'FAILURE: Build failed|What went wrong|Execution failed for task|Caused by:|Gradle task .* failed|Error:|error:' "$BUILD_LOG" | grep -v ' at ' | tail -n 40 || true)"
     fi
     if [ -z "$DIAGNOSTICS" ]; then
