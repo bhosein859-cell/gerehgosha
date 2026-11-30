@@ -67,9 +67,9 @@ jobs:
           build_status=$?
           set -e
           if [ "$build_status" -ne 0 ]; then
-            diagnostics=$(grep -Ei 'FAILURE:|What went wrong|Execution failed|Caused by:|Could not|error:|Error:|Exception|Unsupported|requires|not found|incompatible|BUILD FAILED|No such file|cannot |unable to|failed with exit' /tmp/gerehgosha-android-build.log | grep -Ev '(^\[[^]]+\][[:space:]]+#?[0-9]+[[:space:]]|^\[[^]]+\][[:space:]]+at |^[[:space:]]+at )' | head -n 35 || true)
+            diagnostics=$(grep -Ei 'FAILURE: Build|What went wrong|Execution failed for task|Caused by:|Gradle task .* failed|Error:|error:|Kotlin compilation failed|AAR metadata|Android resource linking failed|No matching variant|Could not resolve|Could not find|requires .*compile|not compatible with|not supported|BUILD FAILED' /tmp/gerehgosha-android-build.log | grep -Ev '(^\[[^]]+\][[:space:]]+#?[0-9]+[[:space:]]|^\[[^]]+\][[:space:]]+at |^[[:space:]]+at )' | tail -n 35 || true)
             if [ -z "$diagnostics" ]; then
-              diagnostics=$(tail -n 35 /tmp/gerehgosha-android-build.log)
+              diagnostics=$(tail -n 80 /tmp/gerehgosha-android-build.log | grep -Ev '(^\[[^]]+\][[:space:]]+#?[0-9]+[[:space:]]|^\[[^]]+\][[:space:]]+at |^[[:space:]]+at )' | tail -n 35)
             fi
             printf '%s\n' "$diagnostics" | tee -a "$GITHUB_STEP_SUMMARY"
             error_message=$(printf '%s\n' "$diagnostics" | sed 's/%/%25/g; s/\r//g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }')
