@@ -67,12 +67,9 @@ jobs:
           build_status=$?
           set -e
           if [ "$build_status" -ne 0 ]; then
-            diagnostics=$(grep -Ei -B 3 -A 8 'FAILURE:|What went wrong|Execution failed for task|error:|Error:|Could not|Exception|Unsupported|requires .*desugaring|not found|incompatible|BUILD FAILED' /tmp/gerehgosha-android-build.log | tail -n 120 || true)
-            if [ -z "$diagnostics" ]; then
-              diagnostics=$(tail -n 120 /tmp/gerehgosha-android-build.log)
-            fi
+            diagnostics=$(tail -n 140 /tmp/gerehgosha-android-build.log)
             printf '%s\n' "$diagnostics" | tee -a "$GITHUB_STEP_SUMMARY"
-            error_message=$(printf '%s' "$diagnostics" | sed 's/%/%25/g; s/\r/%0D/g; s/\n/%0A/g')
+            error_message=$(printf '%s\n' "$diagnostics" | sed 's/%/%25/g; s/\r//g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }')
             echo "::error title=APK build failed::$error_message"
             exit "$build_status"
           fi
