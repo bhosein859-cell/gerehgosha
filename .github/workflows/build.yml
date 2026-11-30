@@ -36,50 +36,10 @@ jobs:
           channel: stable
           cache: true
 
-      - name: ساخت نسخه انتشار اندروید
+      - name: ساخت و بررسی APK اندروید
         working-directory: ${{ env.APP_DIR }}
         shell: bash
-        run: |
-          set -euo pipefail
-
-          # پروژه، اسکلت اندروید را در مخزن نگه نمی‌دارد؛ آن را هنگام ساخت تولید کن.
-          if [ ! -d android ]; then
-            flutter create --platforms=android --org ir.bakhtiari --project-name gereh_gosha .
-          fi
-
-          M=android/app/src/main/AndroidManifest.xml
-          if [ ! -f "$M" ]; then
-            echo "❌ مانیفست اندروید ساخته نشد: $M"
-            exit 1
-          fi
-          sed -i 's/android:label="gereh_gosha"/android:label="گره‌گشا"/' "$M"
-          if ! grep -q 'android.permission.RECORD_AUDIO' "$M"; then
-            sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application|' "$M"
-          fi
-
-          flutter pub get
-          flutter test --reporter expanded
-          dart run flutter_launcher_icons
-
-          # خروجی شکست build را به‌صورت annotation هم ثبت کن تا علت در رابط GitHub قابل دیدن باشد.
-          set +e
-          flutter build apk --release --verbose > /tmp/gerehgosha-android-build.log 2>&1
-          build_status=$?
-          set -e
-          if [ "$build_status" -ne 0 ]; then
-            diagnostics=$(grep -Ei 'FAILURE: Build|What went wrong|Execution failed for task|Caused by:|Gradle task .* failed|Error:|error:|Kotlin compilation failed|AAR metadata|Android resource linking failed|No matching variant|Could not resolve|Could not find|requires .*compile|not compatible with|not supported|BUILD FAILED' /tmp/gerehgosha-android-build.log | grep -Ev '(^\[[^]]+\][[:space:]]+#?[0-9]+[[:space:]]|^\[[^]]+\][[:space:]]+at |^[[:space:]]+at )' | tail -n 35 || true)
-            if [ -z "$diagnostics" ]; then
-              diagnostics=$(tail -n 80 /tmp/gerehgosha-android-build.log | grep -Ev '(^\[[^]]+\][[:space:]]+#?[0-9]+[[:space:]]|^\[[^]]+\][[:space:]]+at |^[[:space:]]+at )' | tail -n 35)
-            fi
-            printf '%s\n' "$diagnostics" | tee -a "$GITHUB_STEP_SUMMARY"
-            error_message=$(printf '%s\n' "$diagnostics" | sed 's/%/%25/g; s/\r//g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }')
-            echo "::error title=APK build failed::$error_message"
-            exit "$build_status"
-          fi
-
-          mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/GerehGosha-1.0.0.apk
-          sha256sum dist/GerehGosha-1.0.0.apk | tee dist/SHA256SUMS.txt
+        run: bash ci/build_android.sh
 
       - name: آپلود فایل نصبی اندروید
         uses: actions/upload-artifact@v5

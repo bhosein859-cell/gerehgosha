@@ -23,23 +23,33 @@ if not exist android (
   call flutter create --platforms=android --org ir.bakhtiari --project-name gereh_gosha .
 )
 
-REM ── ۳. تنظیم نام فارسی اپ و مجوز میکروفون در مانیفست ──
-echo [۲/۵] تنظیم مانیفست اندروید...
-powershell -NoProfile -Command ^
-  "$f='android\app\src\main\AndroidManifest.xml'; $c=Get-Content $f -Raw -Encoding UTF8;" ^
-  "$c=$c -replace 'android:label=\"gereh_gosha\"','android:label=\"گره‌گشا\"';" ^
-  "$c=$c -replace 'android:label=\"gereh_gosha\"','android:label=\"گره‌گشا\"';" ^
-  "if ($c -notmatch 'RECORD_AUDIO') { $c=$c -replace '<application','<uses-permission android:name=\"android.permission.RECORD_AUDIO\"/>`n    <application' };" ^
-  "Set-Content $f -Value $c -Encoding UTF8"
+REM ── ۳. تنظیم نام، مجوزها و desugaring نوتیفیکیشن اندروید ──
+echo [۲/۶] تنظیم پروژه اندروید...
+where py >nul 2>nul
+if not errorlevel 1 (
+  py -3 ci\configure_android.py
+) else (
+  python ci\configure_android.py
+)
+if errorlevel 1 (
+  echo [خطا] تنظیم Gradle ناموفق بود. Python 3 را نصب کنید.
+  pause
+  exit /b 1
+)
 
-REM ── ۴. دریافت وابستگی‌ها و ساخت آیکون ──
-echo [۳/۵] دریافت وابستگی‌ها...
+REM ── ۴. دریافت وابستگی‌ها و اجرای تست ──
+echo [۳/۶] دریافت وابستگی‌ها...
 call flutter pub get
-echo [۴/۵] ساخت آیکون اپ...
+if errorlevel 1 exit /b 1
+echo [۴/۶] اجرای تست شروع برنامه...
+call flutter test --reporter expanded
+if errorlevel 1 exit /b 1
+echo [۵/۶] ساخت آیکون اپ...
 call dart run flutter_launcher_icons
+if errorlevel 1 exit /b 1
 
 REM ── ۵. ساخت نسخه‌ی انتشار ──
-echo [۵/۵] ساخت فایل نصبی... این مرحله چند دقیقه طول می‌کشد
+echo [۶/۶] ساخت نسخه‌ی انتشار... این مرحله چند دقیقه طول می‌کشد
 call flutter build apk --release
 
 if errorlevel 1 (

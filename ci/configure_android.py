@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Configure Android permissions and desugaring for the Flutter app."""
+
+from pathlib import Path
+import re
+import sys
+
+
+NL = chr(10)
+APP_DIR = Path(__file__).resolve().parent.parent / "android" / "app"
+
+
+def add_manifest_settings() -> None:
+    manifest = APP_DIR / "src" / "main" / "AndroidManifest.xml"
+    if not manifest.is_file():
+        raise SystemExit(f"Android manifest not found: {manifest}")
+
+    text = manifest.read_text(encoding="utf-8")
+    application_index = text.find("<application")
+    if application_index < 0:
+        raise SystemExit(f"<application> element not found in {manifest}")
+
+    before = text[:application_index]
+    application = text[application_index:]
+    application = re.sub(
+        r'android:label="[^"]+"',
+        'android:label="گره‌گشا"',
+        application,
+        count=1,
+    )
+    text = before + application
+
+    for permission in (
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+    ):
+        declaration = f'<uses-permission android:name="{permission}"/>'
+        if declaration in text:
+            continue
+        application_index = text.find("<application")
+        line_start = text.rfind(NL, 0, application_index) + 1
+        indent = text[line_start:application_index]
+        text = text[:line_start] + indent + declaration + NL + text[line_start:]
+
+    manifest.write_text(text, encoding="utf-8")
+    print(f"Configured app label and permissions in {manifest}")
+
+
+def insert_after_block_open(text: str, block_name: str, lines: list[str]) -> str:
+    marker = f"{block_name} {{"
+    marker_index = text.find(marker)
+    if marker_index < 0:
+        raise SystemExit(f"Gradle block not found: {marker}")
+
+    line_start = text.rfind(NL, 0, marker_index) + 1
+    indent = text[line_start:marker_index]
+    marker_end = marker_index + len(marker)
+    inserted = NL + NL.join(indent + "    " + line for line in lines)
+    return text[:marker_end] + inserted + text[marker_end:]
+
+
+def configure_gradle(path: Path, *, kotlin_dsl: bool) -> None:
+    if not path.is_file():
+        return
+
+    text = path.read_text(encoding="utf-8")
+    flag = (
+        "isCoreLibraryDesugaringEnabled = true"
+        if kotlin_dsl
+        else "coreLibraryDesugaringEnabled true"
+    )
+    dependency = (
+        'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+        if kotlin_dsl
+        else "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+    )
+
+    if "isCoreLibraryDesugaringEnabled" not in text and "coreLibraryDesugaringEnabled" not in text:
+        if "compileOptions {" not in text:
+            text = insert_after_block_open(
+                text,
+                "android",
+                ["compileOptions {", "    " + flag, "}"],
+            )
+        else:
+            text = insert_after_block_open(text, "compileOptions", [flag])
+
+    if "coreLibraryDesugaring(" not in text and "coreLibraryDesugaring '" not in text:
+        if "dependencies {" in text:
+            text = insert_after_block_open(text, "dependencies", [dependency])
+        else:
+            text += (
+                NL
+                + NL
+                + "dependencies {"
+                + NL
+                + "    "
+                + dependency
+                + NL
+                + "}"
+                + NL
+            )
+
+    path.write_text(text, encoding="utf-8")
+    print(f"Enabled core library desugaring in {path}")
+
+
+def main() -> None:
+    add_manifest_settings()
+
+    kotlin_gradle = APP_DIR / "build.gradle.kts"
+    groovy_gradle = APP_DIR / "build.gradle"
+    if kotlin_gradle.is_file():
+        configure_gradle(kotlin_gradle, kotlin_dsl=True)
+    elif groovy_gradle.is_file():
+        configure_gradle(groovy_gradle, kotlin_dsl=False)
+    else:
+        sys.exit(f"Android app Gradle file not found under {APP_DIR}")
+
+
+if __name__ == "__main__":
+    main()

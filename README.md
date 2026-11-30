@@ -18,28 +18,28 @@
 
 ## 🛠 پیش‌نیازها
 
-- فلوتر استیبل (پیشنهاد: 3.24 یا بالاتر)
+- فلوتر استیبل 3.35 یا بالاتر (برای کامپایل اندروید با SDK 36)
+- جاوا ۱۷ و Android SDK؛ پیش از اولین ساخت، `flutter doctor --android-licenses` را اجرا کنید
+- پایتون ۳ برای اسکریپت پیکربندی خودکار اندروید
 - برای خروجی ویندوز: ابزارهای بصری (طبق [مستندات رسمی فلوتر](https://docs.flutter.dev/platform-integration/windows))
 
 ## 🚀 راه‌اندازی
 
 ```bash
-# ۱) تولید پوشه‌های پلتفرم (اندروید و ویندوز) در همین دایرکتوری
+# ۱) فقط بار اول: ساخت پوشه‌های پلتفرم
 flutter create . --project-name gereh_gosha --org ir.bakhtiari --platforms android,windows
 
-# ۲) دریافت وابستگی‌ها
+# ۲) پیکربندی مجوزها و desugaring اندروید (برای اعلان‌ها)
+python3 ci/configure_android.py
+
+# ۳) دریافت وابستگی‌ها و اجرا
 flutter pub get
-
-# ۳) تولید آیکون اپ از روی لوگو
-dart run flutter_launcher_icons
-
-# ۴) اجرا در حالت توسعه
-flutter run -d windows      # دسکتاپ ویندوز
 flutter run                 # دستگاه/شبیه‌ساز اندروید
+flutter run -d windows      # دسکتاپ ویندوز
 
-# ۵) ساخت فایل نصبی
-flutter build apk --release        # اندروید → build/app/outputs/flutter-apk/
-flutter build windows --release    # ویندوز → build/windows/x64/runner/Release/
+# ۴) ساخت APK آماده نصب؛ تست و آیکون هم خودکار ساخته می‌شوند
+bash build_apk.sh           # خروجی: dist/GerehGosha-1.0.0.apk
+# ویندوز: روی build_apk.bat دوبار کلیک کنید
 ```
 
 ## 🗂 ساختار داده‌ی محلی
